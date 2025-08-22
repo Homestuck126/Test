@@ -43,12 +43,13 @@ const amount = ref<string>('');
 const usdValue = ref<string>('');
 const locationLabel = ref<string>('');
 const notes = ref<string>('');
+const isInformational = ref<boolean>(false);
 
 const errorMessages = ref<Record<string, string[]>>({});
 
 const externalServerValidation = () => true;
 
-const rules = {
+const rules = computed(() => ({
   timestamp: { externalServerValidation },
   locationLabel: { externalServerValidation },
   notes: { externalServerValidation },
@@ -59,17 +60,23 @@ const rules = {
     required: helpers.withMessage(t('transactions.events.form.location.validation.non_empty'), required),
   },
   asset: {
-    required: helpers.withMessage(t('transactions.events.form.asset.validation.non_empty'), required),
+    required: helpers.withMessage(
+      t('transactions.events.form.asset.validation.non_empty'),
+      get(isInformational) ? () => true : required,
+    ),
   },
   amount: {
-    required: helpers.withMessage(t('transactions.events.form.amount.validation.non_empty'), required),
+    required: helpers.withMessage(
+      t('transactions.events.form.amount.validation.non_empty'),
+      get(isInformational) ? () => true : required,
+    ),
   },
   usdValue: {
     required: helpers.withMessage(
       t('transactions.events.form.fiat_value.validation.non_empty', {
         currency: get(currencySymbol),
       }),
-      required,
+      get(isInformational) ? () => true : required,
     ),
   },
   sequenceIndex: {
@@ -81,7 +88,7 @@ const rules = {
   eventSubtype: {
     required: helpers.withMessage(t('transactions.events.form.event_subtype.validation.non_empty'), required),
   },
-};
+}));
 
 const numericAmount = bigNumberifyFromRef(amount);
 const numericUsdValue = bigNumberifyFromRef(usdValue);
@@ -205,6 +212,16 @@ function checkPropsData() {
   }
   reset();
 }
+watch(eventType, (type) => {
+  if (type.toLocaleLowerCase() === 'informational') {
+    set(isInformational, true);
+    set(asset, '');
+    set(amount, '0');
+    set(usdValue, '0');
+  } else {
+    set(isInformational, false);
+  }
+});
 
 watch([groupHeader, editableItem], checkPropsData);
 onMounted(() => {
@@ -254,9 +271,10 @@ const locationLabelSuggestions = computed(() =>
       @blur="v$.eventIdentifier.$touch()"
     />
 
-    <RuiDivider class="mb-6 mt-2" />
+    <RuiDivider v-if="!isInformational" class="mb-6 mt-2" />
 
     <HistoryEventAssetPriceForm
+      v-if="!isInformational"
       ref="assetPriceForm"
       v-model:asset="asset"
       v-model:amount="amount"
@@ -265,7 +283,7 @@ const locationLabelSuggestions = computed(() =>
       :datetime="datetime"
     />
 
-    <RuiDivider class="my-10" />
+    <RuiDivider v-if="!isInformational" class="my-10" />
 
     <HistoryEventTypeForm
       v-model:event-type="eventType"
